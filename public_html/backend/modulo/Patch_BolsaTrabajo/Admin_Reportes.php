@@ -24,12 +24,14 @@ function e($valor): string {
 
 function estadoTexto(string $estado): string {
     return match ($estado) {
-        'nueva'      => 'Por revisar',
-        'en_proceso' => 'En proceso',
-        'entrevista' => 'Entrevista',
-        'aceptado'   => 'Aceptado',
-        'descartado' => 'Descartado',
-        default      => ucwords(str_replace('_', ' ', $estado))
+        'nueva'                  => 'Por revisar',
+        'en_proceso'             => 'En proceso',
+        'entrevista'             => 'Entrevista',
+        'examen_medico'          => 'Examen médico',
+        'estudio_socioeconomico' => 'Estudio socioeconómico',
+        'aceptado'               => 'Aceptado',
+        'descartado'             => 'Descartado',
+        default                  => ucwords(str_replace('_', ' ', $estado))
     };
 }
 
@@ -133,6 +135,8 @@ $totalPostulaciones = 0;
 $totalNuevas = 0;
 $totalEnProceso = 0;
 $totalEntrevistas = 0;
+$totalExamenMedico = 0;
+$totalEstudioSocio = 0;
 $totalAceptados = 0;
 $totalDescartados = 0;
 $totalCVGenerales = 0;
@@ -143,6 +147,8 @@ $sqlResumen = "
         SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS nuevas,
         SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
         SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS entrevistas,
+        SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS examen_medico,
+        SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS estudio_socioeconomico,
         SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS aceptados,
         SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS descartados,
         SUM(CASE WHEN p.id_bolsa IS NULL THEN 1 ELSE 0 END) AS cv_generales
@@ -161,13 +167,15 @@ if ($rowR = $resR->fetch_assoc()) {
     $totalNuevas        = (int)($rowR['nuevas'] ?? 0);
     $totalEnProceso     = (int)($rowR['en_proceso'] ?? 0);
     $totalEntrevistas   = (int)($rowR['entrevistas'] ?? 0);
+    $totalExamenMedico  = (int)($rowR['examen_medico'] ?? 0);
+    $totalEstudioSocio  = (int)($rowR['estudio_socioeconomico'] ?? 0);
     $totalAceptados     = (int)($rowR['aceptados'] ?? 0);
     $totalDescartados   = (int)($rowR['descartados'] ?? 0);
     $totalCVGenerales   = (int)($rowR['cv_generales'] ?? 0);
 }
 $stmtR->close();
 
-$enProcesoTotal = $totalEnProceso + $totalEntrevistas;
+$enProcesoTotal = $totalEnProceso + $totalEntrevistas + $totalExamenMedico + $totalEstudioSocio;
 $tasaConversion = $totalPostulaciones > 0 ? round(($totalAceptados / $totalPostulaciones) * 100, 1) : 0.0;
 $tasaEntrevistas = $totalPostulaciones > 0 ? round(($totalEntrevistas / $totalPostulaciones) * 100, 1) : 0.0;
 
@@ -271,6 +279,8 @@ $sqlDesglose = "
         SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS nuevas,
         SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
         SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS entrevistas,
+        SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS examen_medico,
+        SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS estudio_socioeconomico,
         SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS aceptados,
         SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS descartados
     FROM patch_BolsaTrabajo b
@@ -305,6 +315,8 @@ if ($filtroVacante === 0 || $filtroVacante === -1) {
             SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS nuevas,
             SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
             SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS entrevistas,
+            SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS examen_medico,
+            SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS estudio_socioeconomico,
             SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS aceptados,
             SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS descartados
         FROM patch_postulaciones p
@@ -322,9 +334,9 @@ if ($filtroVacante === 0 || $filtroVacante === -1) {
 // Estructura de datos JSON para Chart.js
 $datosJS = [
     'estados' => [
-        'labels' => ['Por revisar', 'En proceso', 'Entrevista', 'Aceptado', 'Descartado'],
-        'data'   => [$totalNuevas, $totalEnProceso, $totalEntrevistas, $totalAceptados, $totalDescartados],
-        'colors' => ['#f59e0b', '#3b82f6', '#8b5cf6', '#159a5b', '#ef4444']
+        'labels' => ['Por revisar', 'En proceso', 'Entrevista', 'Examen médico', 'Estudio socioeconómico', 'Aceptado', 'Descartado'],
+        'data'   => [$totalNuevas, $totalEnProceso, $totalEntrevistas, $totalExamenMedico, $totalEstudioSocio, $totalAceptados, $totalDescartados],
+        'colors' => ['#f59e0b', '#3b82f6', '#8b5cf6', '#0d9488', '#0284c7', '#159a5b', '#ef4444']
     ],
     'topVacantes' => [
         'labels' => array_map(fn($v) => mb_substr($v['titulo_vacante'], 0, 24) . (mb_strlen($v['titulo_vacante']) > 24 ? '...' : ''), $topVacantes),
@@ -638,6 +650,8 @@ $title = "Reportes y Estadísticas | Kombitec";
                                 <th style="text-align: center;">Nuevas</th>
                                 <th style="text-align: center;">En Proceso</th>
                                 <th style="text-align: center;">Entrevista</th>
+                                <th style="text-align: center; color: #0f766e;">Ex. Médico</th>
+                                <th style="text-align: center; color: #0369a1;">Est. Socioec.</th>
                                 <th style="text-align: center; color: #15803d;">Aceptados</th>
                                 <th style="text-align: center; color: #b91c1c;">Descartados</th>
                                 <th style="text-align: center;">Conversión</th>
@@ -669,6 +683,8 @@ $title = "Reportes y Estadísticas | Kombitec";
                                     <td style="text-align: center; font-weight: 600; color: #b45309;"><?php echo (int)$cvGeneralRow['nuevas']; ?></td>
                                     <td style="text-align: center; font-weight: 600; color: #1d4ed8;"><?php echo (int)$cvGeneralRow['en_proceso']; ?></td>
                                     <td style="text-align: center; font-weight: 600; color: #6d28d9;"><?php echo (int)$cvGeneralRow['entrevistas']; ?></td>
+                                    <td style="text-align: center; font-weight: 600; color: #0f766e;"><?php echo (int)($cvGeneralRow['examen_medico'] ?? 0); ?></td>
+                                    <td style="text-align: center; font-weight: 600; color: #0369a1;"><?php echo (int)($cvGeneralRow['estudio_socioeconomico'] ?? 0); ?></td>
                                     <td style="text-align: center; font-weight: 700; color: #15803d; background: #f0fdf4;"><?php echo (int)$cvGeneralRow['aceptados']; ?></td>
                                     <td style="text-align: center; font-weight: 600; color: #b91c1c;"><?php echo (int)$cvGeneralRow['descartados']; ?></td>
                                     <td style="text-align: center; font-weight: 700; color: var(--green-900);">
@@ -679,7 +695,7 @@ $title = "Reportes y Estadísticas | Kombitec";
 
                             <?php if (empty($desgloseVacantes)): ?>
                                 <tr>
-                                    <td colspan="11" style="text-align: center; padding: 30px; color: var(--text-muted);">
+                                    <td colspan="13" style="text-align: center; padding: 30px; color: var(--text-muted);">
                                         No se encontraron vacantes para los filtros seleccionados.
                                     </td>
                                 </tr>
@@ -717,6 +733,8 @@ $title = "Reportes y Estadísticas | Kombitec";
                                         <td style="text-align: center; font-weight: 600; color: #b45309;"><?php echo (int)$dv['nuevas']; ?></td>
                                         <td style="text-align: center; font-weight: 600; color: #1d4ed8;"><?php echo (int)$dv['en_proceso']; ?></td>
                                         <td style="text-align: center; font-weight: 600; color: #6d28d9;"><?php echo (int)$dv['entrevistas']; ?></td>
+                                        <td style="text-align: center; font-weight: 600; color: #0f766e;"><?php echo (int)($dv['examen_medico'] ?? 0); ?></td>
+                                        <td style="text-align: center; font-weight: 600; color: #0369a1;"><?php echo (int)($dv['estudio_socioeconomico'] ?? 0); ?></td>
                                         <td style="text-align: center; font-weight: 700; color: #15803d; background: #f0fdf4;"><?php echo (int)$dv['aceptados']; ?></td>
                                         <td style="text-align: center; font-weight: 600; color: #b91c1c;"><?php echo (int)$dv['descartados']; ?></td>
                                         <td style="text-align: center; font-weight: 700; color: var(--green-900);">

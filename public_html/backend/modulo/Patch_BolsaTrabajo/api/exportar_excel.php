@@ -36,23 +36,27 @@ function e($valor): string {
 
 function estadoTexto(string $estado): string {
     return match ($estado) {
-        'nueva'      => 'Por revisar',
-        'en_proceso' => 'En proceso',
-        'entrevista' => 'Entrevista',
-        'aceptado'   => 'Aceptado',
-        'descartado' => 'Descartado',
-        default      => ucwords(str_replace('_', ' ', $estado))
+        'nueva'                  => 'Por revisar',
+        'en_proceso'             => 'En proceso',
+        'entrevista'             => 'Entrevista',
+        'examen_medico'          => 'Examen médico',
+        'estudio_socioeconomico' => 'Estudio socioeconómico',
+        'aceptado'               => 'Aceptado',
+        'descartado'             => 'Descartado',
+        default                  => ucwords(str_replace('_', ' ', $estado))
     };
 }
 
 function estadoColor(string $estado): string {
     return match ($estado) {
-        'nueva'      => '#b45309; background-color: #fef3c7',
-        'en_proceso' => '#1d4ed8; background-color: #dbeafe',
-        'entrevista' => '#6d28d9; background-color: #ede9fe',
-        'aceptado'   => '#15803d; background-color: #dcfce7',
-        'descartado' => '#b91c1c; background-color: #fee2e2',
-        default      => '#334155; background-color: #f1f5f9'
+        'nueva'                  => '#b45309; background-color: #fef3c7',
+        'en_proceso'             => '#1d4ed8; background-color: #dbeafe',
+        'entrevista'             => '#6d28d9; background-color: #ede9fe',
+        'examen_medico'          => '#0f766e; background-color: #ccfbf1',
+        'estudio_socioeconomico' => '#0369a1; background-color: #e0f2fe',
+        'aceptado'               => '#15803d; background-color: #dcfce7',
+        'descartado'             => '#b91c1c; background-color: #fee2e2',
+        default                  => '#334155; background-color: #f1f5f9'
     };
 }
 
@@ -108,6 +112,8 @@ if ($tipo === 'vacantes') {
             SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS cant_nuevas,
             SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS cant_proceso,
             SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS cant_entrevistas,
+            SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS cant_examen_medico,
+            SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS cant_estudio_socio,
             SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS cant_aceptados,
             SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS cant_descartados
         FROM patch_BolsaTrabajo b
@@ -136,7 +142,7 @@ if ($tipo === 'vacantes') {
         header('Content-Disposition: attachment; filename="' . $nombreArchivo . '.csv"');
         echo "\xEF\xBB\xBF"; // UTF-8 BOM
         $out = fopen('php://output', 'w');
-        fputcsv($out, ['ID', 'Título de Vacante', 'Ubicación', 'Jornada', 'Modalidad', 'Estado', 'Fecha Publicación', 'Fecha Cierre', 'Total Postulaciones', 'Nuevas', 'En Proceso', 'Entrevistas', 'Aceptados', 'Descartados']);
+        fputcsv($out, ['ID', 'Título de Vacante', 'Ubicación', 'Jornada', 'Modalidad', 'Estado', 'Fecha Publicación', 'Fecha Cierre', 'Total Postulaciones', 'Nuevas', 'En Proceso', 'Entrevistas', 'Examen Médico', 'Estudio Socioeconómico', 'Aceptados', 'Descartados']);
         foreach ($filas as $f) {
             $estTexto = ($f['archivada'] == 1) ? 'Archivada' : (($f['activo'] == 1) ? 'Activa' : 'Inactiva');
             fputcsv($out, [
@@ -152,6 +158,8 @@ if ($tipo === 'vacantes') {
                 $f['cant_nuevas'],
                 $f['cant_proceso'],
                 $f['cant_entrevistas'],
+                $f['cant_examen_medico'],
+                $f['cant_estudio_socio'],
                 $f['cant_aceptados'],
                 $f['cant_descartados']
             ]);
@@ -219,6 +227,8 @@ if ($tipo === 'vacantes') {
                     <th style="background-color: #b45309; color: #fff; text-align: center;">Por Revisar</th>
                     <th style="background-color: #1d4ed8; color: #fff; text-align: center;">En Proceso</th>
                     <th style="background-color: #6d28d9; color: #fff; text-align: center;">Entrevistas</th>
+                    <th style="background-color: #0f766e; color: #fff; text-align: center;">Examen Médico</th>
+                    <th style="background-color: #0369a1; color: #fff; text-align: center;">Estudio Socioec.</th>
                     <th style="background-color: #15803d; color: #fff; text-align: center;">Aceptados</th>
                     <th style="background-color: #b91c1c; color: #fff; text-align: center;">Descartados</th>
                 </tr>
@@ -226,7 +236,7 @@ if ($tipo === 'vacantes') {
             <tbody>
                 <?php if (empty($filas)): ?>
                     <tr>
-                        <td colspan="14" style="text-align: center; padding: 20px; color: #64748b;">No se encontraron vacantes con los filtros especificados.</td>
+                        <td colspan="16" style="text-align: center; padding: 20px; color: #64748b;">No se encontraron vacantes con los filtros especificados.</td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($filas as $idx => $f): ?>
@@ -248,6 +258,8 @@ if ($tipo === 'vacantes') {
                             <td class="num-cell" style="color: #b45309; font-weight: bold;"><?php echo (int)$f['cant_nuevas']; ?></td>
                             <td class="num-cell" style="color: #1d4ed8; font-weight: bold;"><?php echo (int)$f['cant_proceso']; ?></td>
                             <td class="num-cell" style="color: #6d28d9; font-weight: bold;"><?php echo (int)$f['cant_entrevistas']; ?></td>
+                            <td class="num-cell" style="color: #0f766e; font-weight: bold;"><?php echo (int)$f['cant_examen_medico']; ?></td>
+                            <td class="num-cell" style="color: #0369a1; font-weight: bold;"><?php echo (int)$f['cant_estudio_socio']; ?></td>
                             <td class="num-cell" style="color: #15803d; font-weight: bold;"><?php echo (int)$f['cant_aceptados']; ?></td>
                             <td class="num-cell" style="color: #b91c1c; font-weight: bold;"><?php echo (int)$f['cant_descartados']; ?></td>
                         </tr>
@@ -297,6 +309,8 @@ if ($tipo === 'reporte_general') {
             SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS nuevas,
             SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
             SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS entrevistas,
+            SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS examen_medico,
+            SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS estudio_socioeconomico,
             SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS aceptados,
             SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS descartados
         FROM patch_postulaciones p
@@ -314,6 +328,8 @@ if ($tipo === 'reporte_general') {
     $totNuev = (int)($rowRes['nuevas'] ?? 0);
     $totProc = (int)($rowRes['en_proceso'] ?? 0);
     $totEntr = (int)($rowRes['entrevistas'] ?? 0);
+    $totExMed = (int)($rowRes['examen_medico'] ?? 0);
+    $totEstSoc = (int)($rowRes['estudio_socioeconomico'] ?? 0);
     $totAcep = (int)($rowRes['aceptados'] ?? 0);
     $totDesc = (int)($rowRes['descartados'] ?? 0);
     $tasaConv = $totPost > 0 ? round(($totAcep / $totPost) * 100, 1) : 0.0;
@@ -332,6 +348,8 @@ if ($tipo === 'reporte_general') {
             SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS nuevas,
             SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
             SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS entrevistas,
+            SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS examen_medico,
+            SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS estudio_socioeconomico,
             SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS aceptados,
             SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS descartados
         FROM patch_BolsaTrabajo b
@@ -369,13 +387,15 @@ if ($tipo === 'reporte_general') {
         fputcsv($out, ['Candidaturas Nuevas (Por revisar)', $totNuev]);
         fputcsv($out, ['En Proceso de Evaluación', $totProc]);
         fputcsv($out, ['En Etapa de Entrevista', $totEntr]);
+        fputcsv($out, ['Examen Médico', $totExMed]);
+        fputcsv($out, ['Estudio Socioeconómico', $totEstSoc]);
         fputcsv($out, ['Aceptados / Contratados', $totAcep]);
         fputcsv($out, ['Descartados', $totDesc]);
         fputcsv($out, ['Tasa de Efectividad / Conversión', $tasaConv . '%']);
         fputcsv($out, []);
 
         fputcsv($out, ['RENDIMIENTO Y MÉTRICAS POR VACANTE']);
-        fputcsv($out, ['ID', 'Vacante', 'Ubicación', 'Modalidad', 'Estado Vacante', 'Total Postulaciones', 'Nuevas', 'En Proceso', 'Entrevistas', 'Aceptados', 'Descartados', '% Conversión']);
+        fputcsv($out, ['ID', 'Vacante', 'Ubicación', 'Modalidad', 'Estado Vacante', 'Total Postulaciones', 'Nuevas', 'En Proceso', 'Entrevistas', 'Examen Médico', 'Estudio Socioeconómico', 'Aceptados', 'Descartados', '% Conversión']);
         foreach ($desgloseV as $dv) {
             $tot = (int)$dv['total_postulaciones'];
             $tConv = $tot > 0 ? round(((int)$dv['aceptados'] / $tot) * 100, 1) : 0;
@@ -390,6 +410,8 @@ if ($tipo === 'reporte_general') {
                 (int)$dv['nuevas'],
                 (int)$dv['en_proceso'],
                 (int)$dv['entrevistas'],
+                (int)($dv['examen_medico'] ?? 0),
+                (int)($dv['estudio_socioeconomico'] ?? 0),
                 (int)$dv['aceptados'],
                 (int)$dv['descartados'],
                 $tConv . '%'
@@ -475,6 +497,18 @@ if ($tipo === 'reporte_general') {
                     <td class="num-cell"><?php echo $totPost > 0 ? round(($totEntr / $totPost) * 100, 1) : 0; ?>%</td>
                     <td>Citas acordadas telefónicamente con correo de confirmación.</td>
                 </tr>
+                <tr>
+                    <td>Candidatos en Examen Médico</td>
+                    <td class="num-cell" style="color: #0f766e; font-weight: bold;"><?php echo $totExMed; ?></td>
+                    <td class="num-cell"><?php echo $totPost > 0 ? round(($totExMed / $totPost) * 100, 1) : 0; ?>%</td>
+                    <td>Aspirantes en valoración médica laboral.</td>
+                </tr>
+                <tr class="zebra">
+                    <td>Candidatos en Estudio Socioeconómico</td>
+                    <td class="num-cell" style="color: #0369a1; font-weight: bold;"><?php echo $totEstSoc; ?></td>
+                    <td class="num-cell"><?php echo $totPost > 0 ? round(($totEstSoc / $totPost) * 100, 1) : 0; ?>%</td>
+                    <td>Aspirantes en validación de referencias y estudio socioeconómico.</td>
+                </tr>
                 <tr style="background-color: #dcfce7;">
                     <td><strong>Aceptados / Contratados (Éxito)</strong></td>
                     <td class="num-cell" style="color: #15803d; font-weight: bold; font-size: 11pt;"><?php echo $totAcep; ?></td>
@@ -504,6 +538,8 @@ if ($tipo === 'reporte_general') {
                     <th style="background-color: #12834d; color:#fff; text-align: center; width: 80px;">Nuevas</th>
                     <th style="background-color: #12834d; color:#fff; text-align: center; width: 80px;">Proceso</th>
                     <th style="background-color: #12834d; color:#fff; text-align: center; width: 90px;">Entrevistas</th>
+                    <th style="background-color: #0f766e; color:#fff; text-align: center; width: 90px;">Ex. Médico</th>
+                    <th style="background-color: #0369a1; color:#fff; text-align: center; width: 90px;">Socioec.</th>
                     <th style="background-color: #15803d; color:#fff; text-align: center; width: 90px;">Aceptados</th>
                     <th style="background-color: #b91c1c; color:#fff; text-align: center; width: 90px;">Descartados</th>
                     <th style="background-color: #0b3b27; color:#fff; text-align: center; width: 100px;">Conversión</th>
@@ -511,7 +547,7 @@ if ($tipo === 'reporte_general') {
             </thead>
             <tbody>
                 <?php if (empty($desgloseV)): ?>
-                    <tr><td colspan="12" style="text-align:center; padding: 20px; color:#64748b;">No hay vacantes para el criterio seleccionado.</td></tr>
+                    <tr><td colspan="14" style="text-align:center; padding: 20px; color:#64748b;">No hay vacantes para el criterio seleccionado.</td></tr>
                 <?php else: ?>
                     <?php foreach ($desgloseV as $idx => $dv): ?>
                         <?php
@@ -530,6 +566,8 @@ if ($tipo === 'reporte_general') {
                             <td class="num-cell" style="color: #b45309; font-weight: bold;"><?php echo (int)$dv['nuevas']; ?></td>
                             <td class="num-cell" style="color: #1d4ed8; font-weight: bold;"><?php echo (int)$dv['en_proceso']; ?></td>
                             <td class="num-cell" style="color: #6d28d9; font-weight: bold;"><?php echo (int)$dv['entrevistas']; ?></td>
+                            <td class="num-cell" style="color: #0f766e; font-weight: bold;"><?php echo (int)($dv['examen_medico'] ?? 0); ?></td>
+                            <td class="num-cell" style="color: #0369a1; font-weight: bold;"><?php echo (int)($dv['estudio_socioeconomico'] ?? 0); ?></td>
                             <td class="num-cell" style="color: #15803d; font-weight: bold; background-color: #f0fdf4;"><?php echo (int)$dv['aceptados']; ?></td>
                             <td class="num-cell" style="color: #b91c1c; font-weight: bold;"><?php echo (int)$dv['descartados']; ?></td>
                             <td class="num-cell" style="font-weight: bold; color: #0b3b27;"><?php echo $tConv; ?>%</td>

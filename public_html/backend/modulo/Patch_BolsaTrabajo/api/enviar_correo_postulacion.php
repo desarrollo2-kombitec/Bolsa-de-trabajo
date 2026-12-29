@@ -28,17 +28,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $idPostulacion   = filter_input(INPUT_POST, 'id_postulacion', FILTER_VALIDATE_INT);
 $tipoCorreo      = trim((string)($_POST['tipo_correo'] ?? ''));
+$modoFechaPost   = trim((string)($_POST['modo_fecha'] ?? ''));
 $asunto          = trim((string)($_POST['asunto'] ?? ''));
 $cuerpo          = trim((string)($_POST['cuerpo'] ?? ''));
 $fechaEntrevista = trim((string)($_POST['fecha_entrevista'] ?? ''));
-$actualizarEstado = isset($_POST['actualizar_estado']) && $_POST['actualizar_estado'] === '1';
+$fechaInicio     = trim((string)($_POST['fecha_inicio'] ?? ''));
+$fechaFin        = trim((string)($_POST['fecha_fin'] ?? ''));
+$rawIntervalos   = $_POST['configuracion_intervalos'] ?? null;
 
 if ($idPostulacion === false || $idPostulacion === null || $idPostulacion <= 0) {
     respuestaJSON(false, 'El identificador de la postulación no es válido.');
 }
 
-if ($tipoCorreo !== 'positivo' && $tipoCorreo !== 'negativo') {
-    respuestaJSON(false, 'El tipo de correo no es válido (debe ser positivo o negativo).');
+$tiposPermitidos = obtenerClavesPlantillasPermitidas();
+if (!in_array($tipoCorreo, $tiposPermitidos, true)) {
+    respuestaJSON(false, 'El tipo de correo especificado no es válido.');
 }
 
 if ($asunto === '') {
@@ -49,8 +53,65 @@ if ($cuerpo === '') {
     respuestaJSON(false, 'El cuerpo del correo no puede estar vacío.');
 }
 
-// Asegurar estructura
+// Asegurar estructura de BD
 asegurarEstructuraPlantillas($conn);
+
+// Consultar la modalidad real configurada en la plantilla de la BD
+$modoFecha = 'ninguna';
+$stmtModo = $conn->prepare("SELECT modo_fecha, requiere_fecha FROM patch_plantillas_correo WHERE clave = ? LIMIT 1");
+if ($stmtModo) {
+    $stmtModo->bind_param('s', $tipoCorreo);
+    $stmtModo->execute();
+    $resModo = $stmtModo->get_result();
+    if ($rowModo = ($resModo ? $resModo->fetch_assoc() : null)) {
+        $modoDB = (string)($rowModo['modo_fecha'] ?? '');
+        if (in_array($modoDB, obtenerModosFechaPermitidos(), true)) {
+            $modoFecha = $modoDB;
+        } else {
+            $modoFecha = ((int)($rowModo['requiere_fecha'] ?? 0) === 1) ? 'puntual' : 'ninguna';
+        }
+    }
+    $stmtModo->close();
+}
+
+// Si el cliente envió explícitamente una modalidad válida y coincide, la respetamos
+if ($modoFechaPost !== '' && in_array($modoFechaPost, obtenerModosFechaPermitidos(), true)) {
+    $modoFecha = $modoFechaPost;
+}
+
+// Validar estrictamente modalidad "intervalo" en backend
+$textoDisponibilidad = '';
+$advertenciasPeriodo = [];
+$configIntervalosValidada = null;
+
+if ($modoFecha === 'intervalo') {
+    $valCfg = normalizarConfiguracionIntervalos($rawIntervalos, true);
+    if (!$valCfg['ok']) {
+        respuestaJSON(false, $valCfg['error']);
+    }
+    $configIntervalosValidada = $valCfg['datos'];
+
+    $valPeriodo = validarPeriodoIntervalos($fechaInicio, $fechaFin, $configIntervalosValidada);
+    if (!$valPeriodo['ok']) {
+        respuestaJSON(false, $valPeriodo['error']);
+    }
+    $advertenciasPeriodo = $valPeriodo['advertencias'];
+
+    $encabezadoDisp = match ($tipoCorreo) {
+        'positivo'               => 'ENTREVISTA',
+        'examen_medico'          => 'EXAMEN MÉDICO',
+        'estudio_socioeconomico' => 'ESTUDIO SOCIOECONÓMICO',
+        'aceptado'               => 'ALTA Y FIRMA DE CONTRATO',
+        default                  => 'ATENCIÓN',
+    };
+
+    $textoDisponibilidad = formatearTextoIntervalos(
+        $fechaInicio,
+        $fechaFin,
+        $configIntervalosValidada,
+        $encabezadoDisp
+    );
+}
 
 // Consultar la postulación
 $sql = "
@@ -92,8 +153,93 @@ if ($correoDestino === '' || !filter_var($correoDestino, FILTER_VALIDATE_EMAIL))
 $nombreCandidato = trim((string)($postulacion['nombre_completo'] ?? 'Candidato'));
 $tituloVacante   = trim((string)($postulacion['vacante_titulo'] ?? 'Bolsa de Trabajo / CV General'));
 
-// Formatear cuerpo a HTML conservando saltos de línea y resaltando datos clave en negrita
-$cuerpoFormateado = nl2br(htmlspecialchars($cuerpo, ENT_QUOTES, 'UTF-8'));
+/**
+ * Convierte el bloque de disponibilidad en una tarjeta HTML organizada y legible.
+ */
+function construirTarjetaDisponibilidadHTML(string $textoDisponibilidad): string
+{
+    $lineas = preg_split('/\r?\n/', trim($textoDisponibilidad));
+    if (empty($lineas)) {
+        return '';
+    }
+
+    $titulo = htmlspecialchars(trim((string)array_shift($lineas)), ENT_QUOTES, 'UTF-8');
+    $periodoHtml = '';
+    $gruposHtml = '';
+    $grupoActual = '';
+    $bloquesActuales = [];
+    $enHorarios = false;
+
+    $vaciarGrupo = static function () use (&$gruposHtml, &$grupoActual, &$bloquesActuales): void {
+        if ($grupoActual !== '' && !empty($bloquesActuales)) {
+            $gruposHtml .= '<div style="margin-top: 10px;">' .
+                           '<strong style="display: block; color: #0b3b27; font-size: 14px; margin-bottom: 2px;">' .
+                           htmlspecialchars($grupoActual, ENT_QUOTES, 'UTF-8') . '</strong>' .
+                           '<div style="color: #0f633d; font-weight: 700; font-size: 14px; padding-left: 10px; line-height: 1.55;">' .
+                           implode('<br>', array_map(static fn($b) => htmlspecialchars($b, ENT_QUOTES, 'UTF-8'), $bloquesActuales)) .
+                           '</div></div>';
+        }
+        $grupoActual = '';
+        $bloquesActuales = [];
+    };
+
+    foreach ($lineas as $lineaRaw) {
+        $linea = trim((string)$lineaRaw);
+        if ($linea === '') {
+            continue;
+        }
+        if (stripos($linea, 'Período de atención:') === 0 || stripos($linea, 'Periodo de atención:') === 0) {
+            $valor = trim(preg_replace('/^Per[ií]odo de atenci[oó]n:\s*/iu', '', $linea));
+            $periodoHtml = '<div style="margin-top: 6px; margin-bottom: 10px; font-size: 14.5px; color: #17211c;">' .
+                           '<strong>📅 Período de atención:</strong> ' .
+                           '<span style="color: #0f633d; font-weight: 700;">' . htmlspecialchars($valor, ENT_QUOTES, 'UTF-8') . '</span>' .
+                           '</div>';
+            continue;
+        }
+        if (stripos($linea, 'Horarios disponibles:') === 0) {
+            $enHorarios = true;
+            continue;
+        }
+        if ($enHorarios) {
+            if (str_ends_with($linea, ':')) {
+                $vaciarGrupo();
+                $grupoActual = $linea;
+            } else {
+                $bloquesActuales[] = $linea;
+            }
+        }
+    }
+    $vaciarGrupo();
+
+    return '<div style="background: #f4fcf7; border: 1px solid #bbf7d0; border-left: 5px solid #159a5b; padding: 18px 20px; border-radius: 10px; margin: 20px 0; box-shadow: 0 2px 8px rgba(21, 154, 91, 0.08);">' .
+           '<strong style="display: block; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.6px; color: #12834d; margin-bottom: 4px;">' .
+           $titulo . '</strong>' .
+           $periodoHtml .
+           '<div style="font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #475569; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #bbf7d0;">' .
+           'Horarios disponibles</div>' .
+           $gruposHtml .
+           '</div>';
+}
+
+// Formatear cuerpo a HTML escapando siempre cualquier entrada
+$cuerpoPlanoEscapado = htmlspecialchars($cuerpo, ENT_QUOTES, 'UTF-8');
+
+// Si es modalidad intervalo, reemplazamos el bloque legible (o placeholder) por una tarjeta HTML organizada
+$marcadorTarjeta = '__TARJETA_DISPONIBILIDAD_KOMBITEC__';
+$tarjetaInyectada = false;
+
+if ($modoFecha === 'intervalo' && $textoDisponibilidad !== '') {
+    $dispEscapada = htmlspecialchars($textoDisponibilidad, ENT_QUOTES, 'UTF-8');
+    if (str_contains($cuerpoPlanoEscapado, $dispEscapada)) {
+        $cuerpoPlanoEscapado = str_replace($dispEscapada, $marcadorTarjeta, $cuerpoPlanoEscapado);
+        $tarjetaInyectada = true;
+    } elseif (str_contains($cuerpoPlanoEscapado, '{fecha_entrevista}')) {
+        $cuerpoPlanoEscapado = str_replace('{fecha_entrevista}', $marcadorTarjeta, $cuerpoPlanoEscapado);
+        $tarjetaInyectada = true;
+    }
+}
+
+$cuerpoFormateado = nl2br($cuerpoPlanoEscapado);
 
 // 1. Poner en negrita el nombre del aspirante
 if ($nombreCandidato !== '') {
@@ -120,34 +266,49 @@ $cuerpoFormateado = preg_replace(
     $cuerpoFormateado
 );
 
-// 4. Transformar la cita de entrevista en una tarjeta visual elegante destacando fecha y horario en negrita
-$cuerpoFormateado = preg_replace_callback(
-    '/(?:📅\s*)?Cita de entrevista:\s*([^\n<]+)/iu',
-    function ($matches) {
-        $detalleTexto = trim($matches[1]);
-        $htmlCita = '';
+// 4. Insertar tarjeta según modalidad
+if ($modoFecha === 'intervalo' && $tarjetaInyectada) {
+    $cuerpoFormateado = str_replace(
+        $marcadorTarjeta,
+        construirTarjetaDisponibilidadHTML($textoDisponibilidad),
+        $cuerpoFormateado
+    );
+} elseif ($modoFecha === 'puntual') {
+    $cuerpoFormateado = preg_replace_callback(
+        '/(?:📅\s*)?(Cita de entrevista|Cita de examen médico|Cita de estudio socioeconómico|Cita para firma de contrato):\s*([^\n<]+)/iu',
+        function ($matches) {
+            $tituloCita = trim($matches[1]);
+            $detalleTexto = trim($matches[2]);
 
-        if (preg_match('/^(.*?)\s+a\s+las\s+(.*?)$/iu', $detalleTexto, $partes)) {
-            $fechaPart = trim($partes[1]);
-            $horaPart = trim($partes[2]);
-            $htmlCita = '<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-top: 6px; font-size: 14px;">' .
-                        '<tr><td style="padding: 3px 0; color: #17211c;"><strong>📅 Fecha de la cita:</strong> <span style="color: #0f633d; font-weight: 700;">' . $fechaPart . '</span></td></tr>' .
-                        '<tr><td style="padding: 3px 0; color: #17211c;"><strong>⏰ Horario:</strong> <span style="color: #0f633d; font-weight: 700;">' . $horaPart . '</span></td></tr>' .
-                        '</table>';
-        } else {
-            $htmlCita = '<div style="margin-top: 4px; font-size: 15px; color: #0f633d; font-weight: 700;">' . $detalleTexto . '</div>';
-        }
+            if (preg_match('/^(.*?)\s+a\s+las\s+(.*?)$/iu', $detalleTexto, $partes)) {
+                $fechaPart = trim($partes[1]);
+                $horaPart = trim($partes[2]);
+                $htmlCita = '<table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-top: 6px; font-size: 14px;">' .
+                            '<tr><td style="padding: 3px 0; color: #17211c;"><strong>📅 Fecha de la cita:</strong> <span style="color: #0f633d; font-weight: 700;">' . $fechaPart . '</span></td></tr>' .
+                            '<tr><td style="padding: 3px 0; color: #17211c;"><strong>⏰ Horario:</strong> <span style="color: #0f633d; font-weight: 700;">' . $horaPart . '</span></td></tr>' .
+                            '</table>';
+            } else {
+                $htmlCita = '<div style="margin-top: 4px; font-size: 15px; color: #0f633d; font-weight: 700;">' . $detalleTexto . '</div>';
+            }
 
-        return '<div style="background: #f4fcf7; border: 1px solid #bbf7d0; border-left: 5px solid #159a5b; padding: 16px 20px; border-radius: 8px; margin: 20px 0; box-shadow: 0 2px 8px rgba(21, 154, 91, 0.08);">' .
-               '<strong style="display: block; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: #12834d; margin-bottom: 4px;">' .
-               'Cita de Entrevista Agendada</strong>' .
-               $htmlCita .
-               '</div>';
-    },
-    $cuerpoFormateado
-);
+            return '<div style="background: #f4fcf7; border: 1px solid #bbf7d0; border-left: 5px solid #159a5b; padding: 16px 20px; border-radius: 8px; margin: 20px 0; box-shadow: 0 2px 8px rgba(21, 154, 91, 0.08);">' .
+                   '<strong style="display: block; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; color: #12834d; margin-bottom: 4px;">' .
+                   htmlspecialchars($tituloCita, ENT_QUOTES, 'UTF-8') . ' Agendada</strong>' .
+                   $htmlCita .
+                   '</div>';
+        },
+        $cuerpoFormateado
+    );
+}
 
-$etiquetaTipo = ($tipoCorreo === 'positivo') ? 'Proceso de Selección &middot; Cita de Entrevista' : 'Notificación de Postulación';
+$etiquetaTipo = match ($tipoCorreo) {
+    'positivo'               => 'Proceso de Selección &middot; Cita de Entrevista',
+    'examen_medico'          => 'Proceso de Selección &middot; Examen Médico',
+    'estudio_socioeconomico' => 'Proceso de Selección &middot; Estudio Socioeconómico',
+    'aceptado'               => 'Proceso de Selección &middot; Bienvenida y Contratación',
+    'negativo'               => 'Notificación de Postulación',
+    default                  => 'Seguimiento de Postulación',
+};
 
 $htmlMensaje = '
 <!DOCTYPE html>
@@ -223,27 +384,23 @@ try {
     respuestaJSON(false, 'Error al enviar el correo: ' . $th->getMessage());
 }
 
-// Registrar en la base de datos
-$nuevoEstado = $postulacion['estado'];
-$notaRegistro = '[' . date('d/m/Y H:i') . '] Correo (' . ($tipoCorreo === 'positivo' ? 'Positivo / Entrevista' : 'Negativo / Descarte') . ') enviado a ' . $correoDestino;
+// Registrar en la base de datos SIN modificar automáticamente el estado de la postulación
+$estadoActual = (string)($postulacion['estado'] ?? 'nueva');
+$etiquetaRegistro = obtenerEtiquetaPlantillaCorreo($tipoCorreo);
+$notaRegistro = '[' . date('d/m/Y H:i') . '] Correo (' . $etiquetaRegistro . ') enviado a ' . $correoDestino;
+$comentariosSeg = trim((string)($postulacion['comentario_seguimiento'] ?? ''));
 
-if ($tipoCorreo === 'positivo' && $fechaEntrevista !== '') {
+if ($modoFecha === 'puntual' && $fechaEntrevista !== '') {
     $timestamp = strtotime($fechaEntrevista);
     $fechaSql = $timestamp ? date('Y-m-d H:i:s', $timestamp) : null;
     $fechaTexto = $timestamp ? date('d/m/Y H:i', $timestamp) : $fechaEntrevista;
     $notaRegistro .= ' | Cita agendada: ' . $fechaTexto;
 
-    if ($actualizarEstado || $postulacion['estado'] === 'nueva' || $postulacion['estado'] === 'en_proceso') {
-        $nuevoEstado = 'entrevista';
-    }
-
-    $comentariosSeg = trim((string)($postulacion['comentario_seguimiento'] ?? ''));
     $comentariosSegFinal = ($comentariosSeg !== '' ? $comentariosSeg . "\n" : '') . $notaRegistro;
 
     $sqlUpdate = "
         UPDATE patch_postulaciones
         SET
-            estado = ?,
             fecha_entrevista = ?,
             fecha_ultimo_correo = NOW(),
             tipo_ultimo_correo = ?,
@@ -254,22 +411,18 @@ if ($tipoCorreo === 'positivo' && $fechaEntrevista !== '') {
     ";
     $stmtUpdate = $conn->prepare($sqlUpdate);
     if ($stmtUpdate) {
-        $stmtUpdate->bind_param('ssssi', $nuevoEstado, $fechaSql, $tipoCorreo, $comentariosSegFinal, $idPostulacion);
+        $stmtUpdate->bind_param('sssi', $fechaSql, $tipoCorreo, $comentariosSegFinal, $idPostulacion);
         $stmtUpdate->execute();
         $stmtUpdate->close();
     }
-} else {
-    if ($tipoCorreo === 'negativo' && $actualizarEstado) {
-        $nuevoEstado = 'descartado';
-    }
-
-    $comentariosSeg = trim((string)($postulacion['comentario_seguimiento'] ?? ''));
+} elseif ($modoFecha === 'intervalo' && $textoDisponibilidad !== '') {
+    // NO se modifica fecha_entrevista (no guardar fechas ficticias para modalidad intervalo)
+    $notaRegistro .= "\n" . $textoDisponibilidad;
     $comentariosSegFinal = ($comentariosSeg !== '' ? $comentariosSeg . "\n" : '') . $notaRegistro;
 
     $sqlUpdate = "
         UPDATE patch_postulaciones
         SET
-            estado = ?,
             fecha_ultimo_correo = NOW(),
             tipo_ultimo_correo = ?,
             comentario_seguimiento = ?,
@@ -279,16 +432,39 @@ if ($tipoCorreo === 'positivo' && $fechaEntrevista !== '') {
     ";
     $stmtUpdate = $conn->prepare($sqlUpdate);
     if ($stmtUpdate) {
-        $stmtUpdate->bind_param('sssi', $nuevoEstado, $tipoCorreo, $comentariosSegFinal, $idPostulacion);
+        $stmtUpdate->bind_param('ssi', $tipoCorreo, $comentariosSegFinal, $idPostulacion);
+        $stmtUpdate->execute();
+        $stmtUpdate->close();
+    }
+} else {
+    // Modalidad "ninguna" (o puntual sin fecha): no se modifica fecha_entrevista
+    $comentariosSegFinal = ($comentariosSeg !== '' ? $comentariosSeg . "\n" : '') . $notaRegistro;
+
+    $sqlUpdate = "
+        UPDATE patch_postulaciones
+        SET
+            fecha_ultimo_correo = NOW(),
+            tipo_ultimo_correo = ?,
+            comentario_seguimiento = ?,
+            updated_at = NOW()
+        WHERE id = ?
+        LIMIT 1
+    ";
+    $stmtUpdate = $conn->prepare($sqlUpdate);
+    if ($stmtUpdate) {
+        $stmtUpdate->bind_param('ssi', $tipoCorreo, $comentariosSegFinal, $idPostulacion);
         $stmtUpdate->execute();
         $stmtUpdate->close();
     }
 }
 
 respuestaJSON(true, 'Correo enviado exitosamente a ' . $correoDestino . '.', [
-    'id'                   => $idPostulacion,
-    'estado'               => $nuevoEstado,
-    'tipo_correo'          => $tipoCorreo,
-    'fecha_ultimo_correo'  => date('Y-m-d H:i:s'),
-    'comentario_seguimiento' => $comentariosSegFinal
+    'id'                     => $idPostulacion,
+    'estado'                 => $estadoActual,
+    'tipo_correo'            => $tipoCorreo,
+    'modo_fecha'             => $modoFecha,
+    'etiqueta_correo'        => $etiquetaRegistro,
+    'fecha_ultimo_correo'    => date('Y-m-d H:i:s'),
+    'comentario_seguimiento' => $comentariosSegFinal,
+    'advertencias'           => $advertenciasPeriodo,
 ]);

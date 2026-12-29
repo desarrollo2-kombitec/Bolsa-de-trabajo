@@ -15,24 +15,28 @@ function e($valor): string
 function estadoTexto(string $estado): string
 {
     return match ($estado) {
-        'nueva' => 'Por revisar',
-        'en_proceso' => 'En proceso',
-        'entrevista' => 'Entrevista',
-        'aceptado' => 'Aceptado',
-        'descartado' => 'Descartado',
-        default => ucwords(str_replace('_', ' ', $estado))
+        'nueva'                  => 'Por revisar',
+        'en_proceso'             => 'En proceso',
+        'entrevista'             => 'Entrevista',
+        'examen_medico'          => 'Examen médico',
+        'estudio_socioeconomico' => 'Estudio socioeconómico',
+        'aceptado'               => 'Aceptado',
+        'descartado'             => 'Descartado',
+        default                  => ucwords(str_replace('_', ' ', $estado))
     };
 }
 
 function estadoClase(string $estado): string
 {
     return match ($estado) {
-        'nueva' => 'review',
-        'en_proceso' => 'process',
-        'entrevista' => 'interview',
-        'aceptado' => 'accepted',
-        'descartado' => 'rejected',
-        default => 'review'
+        'nueva'                  => 'review',
+        'en_proceso'             => 'process',
+        'entrevista'             => 'interview',
+        'examen_medico'          => 'medical',
+        'estudio_socioeconomico' => 'socioeconomic',
+        'aceptado'               => 'accepted',
+        'descartado'             => 'rejected',
+        default                  => 'review'
     };
 }
 
@@ -81,7 +85,15 @@ function valorSeguro($valor, string $default = 'No especificado'): string
 /* =========================================================
    ESTADOS PERMITIDOS
    ========================================================= */
-$estadosPermitidos = ['nueva', 'en_proceso', 'entrevista', 'aceptado', 'descartado'];
+$estadosPermitidos = [
+    'nueva',
+    'en_proceso',
+    'entrevista',
+    'examen_medico',
+    'estudio_socioeconomico',
+    'aceptado',
+    'descartado'
+];
 
 /* =========================================================
    IDENTIFICADOR DE LA VACANTE

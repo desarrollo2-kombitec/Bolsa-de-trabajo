@@ -4661,3 +4661,29 @@ img,svg{
     border-color: #159a5b;
     box-shadow: 0 2px 6px rgba(21, 154, 91, 0.25);
 }
+
+
+/* =========================================================
+   NUEVOS ESTADOS: EXAMEN MÉDICO Y ESTUDIO SOCIOECONÓMICO
+   ========================================================= */
+.patch-status.medical {
+    background: #ccfbf1;
+    color: #0f766e;
+}
+
+.patch-status.socioeconomic {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.patch-status-option[data-estado="examen_medico"].active {
+    border-color: #0d9488;
+    background: #f0fdfa;
+    color: #0f766e;
+}
+
+.patch-status-option[data-estado="estudio_socioeconomico"].active {
+    border-color: #0284c7;
+    background: #f0f9ff;
+    color: #0369a1;
+}

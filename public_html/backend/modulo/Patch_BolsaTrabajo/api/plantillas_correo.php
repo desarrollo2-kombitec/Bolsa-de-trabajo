@@ -34,11 +34,23 @@ if ($metodo === 'GET') {
 }
 
 if ($metodo === 'POST') {
-    $clave  = trim((string)($_POST['clave'] ?? ''));
-    $asunto = trim((string)($_POST['asunto'] ?? ''));
-    $cuerpo = trim((string)($_POST['cuerpo'] ?? ''));
+    $clave         = trim((string)($_POST['clave'] ?? ''));
+    $asunto        = trim((string)($_POST['asunto'] ?? ''));
+    $cuerpo        = trim((string)($_POST['cuerpo'] ?? ''));
+    $modoFecha     = trim((string)($_POST['modo_fecha'] ?? ''));
+    $rawIntervalos = $_POST['configuracion_intervalos'] ?? null;
 
-    if ($clave !== 'positivo' && $clave !== 'negativo') {
+    // Compatibilidad con clientes que solo envíen requiere_fecha
+    if ($modoFecha === '') {
+        $modoFecha = (isset($_POST['requiere_fecha']) && $_POST['requiere_fecha'] === '1') ? 'puntual' : 'ninguna';
+    }
+
+    if (!in_array($modoFecha, obtenerModosFechaPermitidos(), true)) {
+        respuestaJSON(false, 'La modalidad de fecha especificada no es válida.');
+    }
+
+    $clavesPermitidas = obtenerClavesPlantillasPermitidas();
+    if (!in_array($clave, $clavesPermitidas, true)) {
         respuestaJSON(false, 'La clave de plantilla especificada no es válida.');
     }
 
@@ -50,14 +62,29 @@ if ($metodo === 'POST') {
         respuestaJSON(false, 'El cuerpo del correo no puede estar vacío.');
     }
 
+    $configNormalizada = null;
+    if ($modoFecha === 'intervalo') {
+        $validacionCfg = normalizarConfiguracionIntervalos($rawIntervalos, true);
+        if (!$validacionCfg['ok']) {
+            respuestaJSON(false, $validacionCfg['error']);
+        }
+        $configNormalizada = $validacionCfg['datos'];
+    }
+
     try {
-        $exito = guardarPlantillaCorreo($conn, $clave, $asunto, $cuerpo);
+        $exito = guardarPlantillaCorreo($conn, $clave, $asunto, $cuerpo, $modoFecha, $configNormalizada);
         if ($exito) {
-            respuestaJSON(true, 'Plantilla guardada exitosamente.', [
-                'clave'  => $clave,
-                'asunto' => $asunto,
-                'cuerpo' => $cuerpo
-            ]);
+            $datosRespuesta = [
+                'clave'          => $clave,
+                'asunto'         => $asunto,
+                'cuerpo'         => $cuerpo,
+                'modo_fecha'     => $modoFecha,
+                'requiere_fecha' => ($modoFecha !== 'ninguna') ? 1 : 0,
+            ];
+            if ($configNormalizada !== null) {
+                $datosRespuesta['configuracion_intervalos'] = $configNormalizada;
+            }
+            respuestaJSON(true, 'Plantilla guardada exitosamente.', $datosRespuesta);
         } else {
             respuestaJSON(false, 'No se pudo actualizar la plantilla en la base de datos.');
         }

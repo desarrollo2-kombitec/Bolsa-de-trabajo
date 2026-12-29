@@ -22,12 +22,14 @@ function e($valor): string {
 
 function estadoTexto(string $estado): string {
     return match ($estado) {
-        'nueva'      => 'Por revisar',
-        'en_proceso' => 'En proceso',
-        'entrevista' => 'Entrevista',
-        'aceptado'   => 'Aceptado',
-        'descartado' => 'Descartado',
-        default      => ucwords(str_replace('_', ' ', $estado))
+        'nueva'                  => 'Por revisar',
+        'en_proceso'             => 'En proceso',
+        'entrevista'             => 'Entrevista',
+        'examen_medico'          => 'Examen médico',
+        'estudio_socioeconomico' => 'Estudio socioeconómico',
+        'aceptado'               => 'Aceptado',
+        'descartado'             => 'Descartado',
+        default                  => ucwords(str_replace('_', ' ', $estado))
     };
 }
 
@@ -102,6 +104,8 @@ $sqlResumen = "
         SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS nuevas,
         SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
         SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS entrevistas,
+        SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS examen_medico,
+        SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS estudio_socioeconomico,
         SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS aceptados,
         SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS descartados
     FROM patch_postulaciones p
@@ -120,6 +124,8 @@ $totalPostulaciones = (int)($resumen['total'] ?? 0);
 $totalNuevas        = (int)($resumen['nuevas'] ?? 0);
 $totalEnProceso     = (int)($resumen['en_proceso'] ?? 0);
 $totalEntrevistas   = (int)($resumen['entrevistas'] ?? 0);
+$totalExamenMedico  = (int)($resumen['examen_medico'] ?? 0);
+$totalEstudioSocio  = (int)($resumen['estudio_socioeconomico'] ?? 0);
 $totalAceptados     = (int)($resumen['aceptados'] ?? 0);
 $totalDescartados   = (int)($resumen['descartados'] ?? 0);
 
@@ -140,6 +146,8 @@ $sqlDesglose = "
         SUM(CASE WHEN p.estado = 'nueva' THEN 1 ELSE 0 END) AS nuevas,
         SUM(CASE WHEN p.estado = 'en_proceso' THEN 1 ELSE 0 END) AS en_proceso,
         SUM(CASE WHEN p.estado = 'entrevista' THEN 1 ELSE 0 END) AS entrevistas,
+        SUM(CASE WHEN p.estado = 'examen_medico' THEN 1 ELSE 0 END) AS examen_medico,
+        SUM(CASE WHEN p.estado = 'estudio_socioeconomico' THEN 1 ELSE 0 END) AS estudio_socioeconomico,
         SUM(CASE WHEN p.estado = 'aceptado' THEN 1 ELSE 0 END) AS aceptados,
         SUM(CASE WHEN p.estado = 'descartado' THEN 1 ELSE 0 END) AS descartados
     FROM patch_BolsaTrabajo b
@@ -172,7 +180,7 @@ $sqlEntrevistas = "
         b.titulo AS vacante_titulo
     FROM patch_postulaciones p
     LEFT JOIN patch_BolsaTrabajo b ON b.id = p.id_bolsa
-    WHERE {$whereSQL_P} AND (p.estado = 'entrevista' OR p.fecha_entrevista IS NOT NULL)
+    WHERE {$whereSQL_P} AND (p.estado IN ('entrevista', 'examen_medico', 'estudio_socioeconomico') OR p.fecha_entrevista IS NOT NULL)
     ORDER BY p.fecha_entrevista DESC, p.fecha_postulacion DESC
     LIMIT 20
 ";
@@ -453,6 +461,8 @@ $adminNombre = adminNombre();
         .badge-review { background: #fef3c7; color: #b45309; }
         .badge-process { background: #dbeafe; color: #1d4ed8; }
         .badge-interview { background: #ede9fe; color: #6d28d9; }
+        .badge-medical { background: #ccfbf1; color: #0f766e; }
+        .badge-socioeconomic { background: #e0f2fe; color: #0369a1; }
         .badge-accepted { background: #dcfce7; color: #15803d; }
         .badge-rejected { background: #fee2e2; color: #b91c1c; }
 
@@ -574,9 +584,9 @@ $adminNombre = adminNombre();
             </div>
 
             <div class="kpi-tile purple">
-                <div class="kpi-tile-num"><?php echo number_format($totalEnProceso + $totalEntrevistas); ?></div>
+                <div class="kpi-tile-num"><?php echo number_format($totalEnProceso + $totalEntrevistas + $totalExamenMedico + $totalEstudioSocio); ?></div>
                 <div class="kpi-tile-label">Candidatos Activos</div>
-                <div class="kpi-tile-sub"><?php echo $totalEntrevistas; ?> en etapa de entrevista</div>
+                <div class="kpi-tile-sub"><?php echo $totalEntrevistas; ?> entrevista &middot; <?php echo $totalExamenMedico; ?> ex. médico &middot; <?php echo $totalEstudioSocio; ?> socioec.</div>
             </div>
 
             <div class="kpi-tile">
@@ -626,6 +636,18 @@ $adminNombre = adminNombre();
                     <td>Candidatos con cita acordada telefónicamente y confirmación enviada por correo.</td>
                 </tr>
                 <tr>
+                    <td><span class="badge-status badge-medical">Examen médico</span></td>
+                    <td class="text-center"><strong><?php echo $totalExamenMedico; ?></strong></td>
+                    <td class="text-center"><?php echo $totalPostulaciones > 0 ? round(($totalExamenMedico / $totalPostulaciones) * 100, 1) : 0; ?>%</td>
+                    <td>Candidatos en etapa de valoración médica laboral.</td>
+                </tr>
+                <tr>
+                    <td><span class="badge-status badge-socioeconomic">Estudio socioeconómico</span></td>
+                    <td class="text-center"><strong><?php echo $totalEstudioSocio; ?></strong></td>
+                    <td class="text-center"><?php echo $totalPostulaciones > 0 ? round(($totalEstudioSocio / $totalPostulaciones) * 100, 1) : 0; ?>%</td>
+                    <td>Candidatos en validación de referencias y estudio socioeconómico.</td>
+                </tr>
+                <tr>
                     <td><span class="badge-status badge-accepted">Aceptado / Contratado</span></td>
                     <td class="text-center"><strong><?php echo $totalAceptados; ?></strong></td>
                     <td class="text-center"><strong><?php echo $tasaConversion; ?>%</strong></td>
@@ -655,6 +677,8 @@ $adminNombre = adminNombre();
                     <th class="text-center">Nuevas</th>
                     <th class="text-center">Proceso</th>
                     <th class="text-center">Entrevista</th>
+                    <th class="text-center">Ex. Méd.</th>
+                    <th class="text-center">Socioec.</th>
                     <th class="text-center">Aceptados</th>
                     <th class="text-center">Conversión</th>
                 </tr>
@@ -662,7 +686,7 @@ $adminNombre = adminNombre();
             <tbody>
                 <?php if (empty($desgloseVacantes)): ?>
                     <tr>
-                        <td colspan="9" class="text-center" style="padding: 20px; color: #64748b;">
+                        <td colspan="11" class="text-center" style="padding: 20px; color: #64748b;">
                             No hay vacantes registradas en el criterio seleccionado.
                         </td>
                     </tr>
@@ -685,6 +709,8 @@ $adminNombre = adminNombre();
                             <td class="text-center"><?php echo (int)$dv['nuevas']; ?></td>
                             <td class="text-center"><?php echo (int)$dv['en_proceso']; ?></td>
                             <td class="text-center"><?php echo (int)$dv['entrevistas']; ?></td>
+                            <td class="text-center" style="color: #0f766e;"><?php echo (int)($dv['examen_medico'] ?? 0); ?></td>
+                            <td class="text-center" style="color: #0369a1;"><?php echo (int)($dv['estudio_socioeconomico'] ?? 0); ?></td>
                             <td class="text-center" style="font-weight: 700; color: #15803d;"><?php echo (int)$dv['aceptados']; ?></td>
                             <td class="text-center"><strong><?php echo $tasaV; ?>%</strong></td>
                         </tr>
@@ -721,7 +747,18 @@ $adminNombre = adminNombre();
                                 <?php echo !empty($ent['fecha_entrevista']) ? date('d/m/Y H:i', strtotime($ent['fecha_entrevista'])) : 'Pendiente de acordar'; ?>
                             </td>
                             <td class="text-center">
-                                <span class="badge-status badge-interview">
+                                <?php
+                                $claseBadgeEnt = match ((string)$ent['estado']) {
+                                    'examen_medico'          => 'badge-medical',
+                                    'estudio_socioeconomico' => 'badge-socioeconomic',
+                                    'aceptado'               => 'badge-accepted',
+                                    'descartado'             => 'badge-rejected',
+                                    'en_proceso'             => 'badge-process',
+                                    'nueva'                  => 'badge-review',
+                                    default                  => 'badge-interview',
+                                };
+                                ?>
+                                <span class="badge-status <?php echo $claseBadgeEnt; ?>">
                                     <?php echo estadoTexto((string)$ent['estado']); ?>
                                 </span>
                             </td>

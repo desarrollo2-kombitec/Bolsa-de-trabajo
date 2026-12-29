@@ -98,6 +98,8 @@ try {
             'nueva',
             'en_proceso',
             'entrevista',
+            'examen_medico',
+            'estudio_socioeconomico',
             'aceptado',
             'descartado'
         ];

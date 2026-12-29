@@ -31,12 +31,14 @@ function enviarCorreo(
     // CONFIGURACIÓN SMTP
     // =========================================================
 
-    //$correoSMTP = 'christianchavez394@gmail.com';
-    //$contrasenaAplicacion = 'uflrkymxmdcnddgc';
 
+    // --- DESARROLLO ---
+    //$correoSMTP = 'desarrollo1@kombitec.com.mx';
+    //$contrasenaAplicacion = 'jpifzcowwhhexlty';
 
-    $correoSMTP = 'desarrollo1@kombitec.com.mx';
-    $contrasenaAplicacion = 'jpifzcowwhhexlty';
+    // --- PRODUCCIÓN ---
+    $correoSMTP = 'rh@kombitec.com.mx';
+    $contrasenaAplicacion = 'lsgyknzhqxganbxl';
     
 
     $mail->isSMTP();

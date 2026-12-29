@@ -326,6 +326,46 @@
                     <button
                         type="button"
                         class="patch-status-option"
+                        data-estado="examen_medico"
+                        onclick="seleccionarEstado(this)"
+                    >
+
+                        <span class="patch-status-option-icon">
+
+                            <i class="fa fa-stethoscope"></i>
+
+                        </span>
+
+                        <span>
+                            Examen médico
+                        </span>
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="patch-status-option"
+                        data-estado="estudio_socioeconomico"
+                        onclick="seleccionarEstado(this)"
+                    >
+
+                        <span class="patch-status-option-icon">
+
+                            <i class="fa fa-house-user"></i>
+
+                        </span>
+
+                        <span>
+                            Estudio socioeconómico
+                        </span>
+
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="patch-status-option"
                         data-estado="aceptado"
                         onclick="seleccionarEstado(this)"
                     >
@@ -406,20 +446,22 @@
 
                     <div id="avisoSugerenciaEntrevista" class="patch-interview-highlight-tip" style="display: none;">
                         <i class="fa fa-circle-info"></i>
-                        <span>
-                            Has seleccionado <strong>Entrevista</strong>. Utiliza el botón de correo positivo para agendar la fecha y hora acordada por teléfono y enviar la confirmación al postulante.
+                        <span id="textoSugerenciaEstado">
+                            Utiliza el botón correspondiente para enviar la notificación al postulante. Recuerda pulsar <strong>"Guardar cambios"</strong> para aplicar el cambio de estatus.
                         </span>
                     </div>
 
                     <div class="patch-email-buttons-grid">
                         <button
                             type="button"
+                            id="btnCorreoPositivoDinamico"
                             class="patch-btn-mail-action positive"
-                            onclick="abrirModalEnviarCorreo('positivo')"
-                            title="Enviar invitación a entrevista o avance de proceso"
+                            data-tipo-correo="positivo"
+                            onclick="abrirModalEnviarCorreo(this.dataset.tipoCorreo || 'positivo')"
+                            title="Enviar correo correspondiente al estatus seleccionado"
                         >
-                            <i class="fa fa-envelope-circle-check"></i>
-                            <span>Enviar correo positivo / Citar</span>
+                            <i class="fa fa-envelope-circle-check" id="iconoCorreoPositivo"></i>
+                            <span id="textoCorreoPositivo">Enviar correo positivo / Citar</span>
                         </button>
 
                         <button

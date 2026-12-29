@@ -5,6 +5,7 @@ requerirAdminApi();
 error_reporting(E_ERROR | E_PARSE);
 
 require_once __DIR__ . "/../../../../includes/config.php";
+require_once __DIR__ . "/../includes/plantillas_helper.php";
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -33,13 +34,9 @@ if ($id === false || $id === null || $id <= 0) {
     respuestaJSON(false, 'La postulación indicada no es válida.');
 }
 
-$estadosPermitidos = [
-    'nueva',
-    'en_proceso',
-    'entrevista',
-    'aceptado',
-    'descartado'
-];
+asegurarEstructuraPlantillas($conn);
+
+$estadosPermitidos = obtenerEstadosPostulacionPermitidos();
 
 if (!in_array($estado, $estadosPermitidos, true)) {
     respuestaJSON(false, 'El estado seleccionado no es válido.');

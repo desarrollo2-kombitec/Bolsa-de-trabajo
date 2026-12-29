@@ -1,20 +1,17 @@
 <?php
-// --- Conexión local ---
-
+// --- Conexión local (desarrollo) ---
+/*
 $host = "localhost";
 $user = "root";
 $pass = "Viva-mexico1";
 $db   = "patch_bolsatrabajo";
-
+*/
 
 // --- Conexión productiva ---
-// (mantén comentado hasta subir al servidor)
-/*
-$host = "localhost";              // o el host que te muestre cPanel
-$user = "root";    // el que te cree tu jefe
-$pass = 'cb_36dW.a8O15hCx$b';           // la contraseña que te dé
+$host = "localhost";              
+$user = "root";    
+$pass = 'cb_36dW.a8O15hCx$b';           
 $db   = "patch_bolsatrabajo";      // nombre de la base en phpMyAdmin
-*/
 
 // Crear conexión
 $conn = new mysqli($host, $user, $pass, $db);

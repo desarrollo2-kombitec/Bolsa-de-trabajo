@@ -518,7 +518,9 @@
         const textoUltimoCorreo = obtenerElemento('textoUltimoCorreo');
         if (bannerUltimoCorreo && textoUltimoCorreo) {
             if (postulacion.tipo_ultimo_correo && postulacion.fecha_ultimo_correo) {
-                const tipoTexto = postulacion.tipo_ultimo_correo === 'positivo' ? 'Positivo / Cita' : 'Negativo / Descarte';
+                const tipoTexto = typeof window.obtenerEtiquetaTipoCorreo === 'function'
+                    ? window.obtenerEtiquetaTipoCorreo(postulacion.tipo_ultimo_correo)
+                    : (postulacion.tipo_ultimo_correo === 'positivo' ? 'Positivo / Cita' : postulacion.tipo_ultimo_correo);
                 textoUltimoCorreo.textContent = 'Último correo enviado: ' + tipoTexto + ' (' + formatearFechaJS(postulacion.fecha_ultimo_correo) + ')';
                 bannerUltimoCorreo.className = 'patch-mail-status-banner has-email';
                 bannerUltimoCorreo.style.display = 'flex';
@@ -529,11 +531,8 @@
             }
         }
 
-        // Aviso de sugerencia si el estado es entrevista
-        const avisoEntrevista = obtenerElemento('avisoSugerenciaEntrevista');
-        if (avisoEntrevista) {
-            avisoEntrevista.style.display = estadoSeleccionado === 'entrevista' ? 'flex' : 'none';
-        }
+        // Sincronizar botón de correo y aviso contextual según el estado
+        actualizarAccionesCorreoPorEstado(estadoSeleccionado);
 
         // Renderizar sección de historial de otras postulaciones del candidato (detección de registros previos)
         const seccionHistorial = obtenerElemento('seccionHistorialCandidato');
@@ -554,15 +553,18 @@
 
                 let htmlHistorial = '';
                 otras.forEach(function (op) {
-                    const estadoClass = op.estado === 'aceptado' ? 'accepted'
-                        : (op.estado === 'descartado' ? 'rejected'
-                        : (op.estado === 'entrevista' ? 'interview'
-                        : (op.estado === 'en_proceso' ? 'process' : 'review')));
-
-                    const estadoLabel = op.estado === 'aceptado' ? 'Aceptado'
-                        : (op.estado === 'descartado' ? 'Descartado'
-                        : (op.estado === 'entrevista' ? 'Entrevista'
-                        : (op.estado === 'en_proceso' ? 'En proceso' : 'Por revisar')));
+                    const mapaEstadosHist = {
+                        nueva:                  { clase: 'review',        label: 'Por revisar' },
+                        en_proceso:             { clase: 'process',       label: 'En proceso' },
+                        entrevista:             { clase: 'interview',     label: 'Entrevista' },
+                        examen_medico:          { clase: 'medical',       label: 'Examen médico' },
+                        estudio_socioeconomico: { clase: 'socioeconomic', label: 'Estudio socioeconómico' },
+                        aceptado:               { clase: 'accepted',      label: 'Aceptado' },
+                        descartado:             { clase: 'rejected',      label: 'Descartado' }
+                    };
+                    const infoHist = mapaEstadosHist[op.estado] || { clase: 'review', label: 'Por revisar' };
+                    const estadoClass = infoHist.clase;
+                    const estadoLabel = infoHist.label;
 
                     const fechaFormat = formatearFechaJS(op.fecha_postulacion);
                     const citaTexto = op.fecha_entrevista ? ' &bull; <i class="fa fa-calendar-check" style="color:#159a5b;"></i> Cita: ' + formatearFechaJS(op.fecha_entrevista) : '';
@@ -670,6 +672,91 @@
 
 
     /* ============================================================
+       SINCRONIZAR BOTÓN DE CORREO Y AVISO SEGÚN ESTADO
+       ============================================================ */
+    function actualizarAccionesCorreoPorEstado(estado) {
+        const btnPos = obtenerElemento('btnCorreoPositivoDinamico');
+        const iconoPos = obtenerElemento('iconoCorreoPositivo');
+        const textoPos = obtenerElemento('textoCorreoPositivo');
+        const aviso = obtenerElemento('avisoSugerenciaEntrevista');
+        const textoAviso = obtenerElemento('textoSugerenciaEstado');
+
+        const configuracion = {
+            nueva: {
+                mostrarPos: true,
+                tipo: 'positivo',
+                icono: 'fa fa-envelope-circle-check',
+                boton: 'Enviar correo positivo / Citar',
+                aviso: ''
+            },
+            en_proceso: {
+                mostrarPos: true,
+                tipo: 'positivo',
+                icono: 'fa fa-calendar-check',
+                boton: 'Enviar correo: Cita / En proceso',
+                aviso: 'Has seleccionado <strong>En proceso</strong>. Puedes enviar la plantilla positiva de cita o el correo negativo. Recuerda pulsar <strong>"Guardar cambios"</strong> para aplicar el estatus.'
+            },
+            entrevista: {
+                mostrarPos: true,
+                tipo: 'positivo',
+                icono: 'fa fa-calendar-check',
+                boton: 'Enviar correo: Cita de entrevista',
+                aviso: 'Has seleccionado <strong>Entrevista</strong>. Utiliza el botón de cita para agendar la fecha y hora acordada por teléfono y pulsa <strong>"Guardar cambios"</strong> para aplicar el estatus.'
+            },
+            examen_medico: {
+                mostrarPos: true,
+                tipo: 'examen_medico',
+                icono: 'fa fa-stethoscope',
+                boton: 'Enviar correo: Examen médico',
+                aviso: 'Has seleccionado <strong>Examen médico</strong>. Utiliza el botón para enviar la plantilla de examen médico con fecha y horario, y pulsa <strong>"Guardar cambios"</strong> para aplicar el estatus.'
+            },
+            estudio_socioeconomico: {
+                mostrarPos: true,
+                tipo: 'estudio_socioeconomico',
+                icono: 'fa fa-house-user',
+                boton: 'Enviar correo: Estudio socioeconómico',
+                aviso: 'Has seleccionado <strong>Estudio socioeconómico</strong>. Utiliza el botón para enviar la plantilla correspondiente y pulsa <strong>"Guardar cambios"</strong> para aplicar el estatus.'
+            },
+            aceptado: {
+                mostrarPos: true,
+                tipo: 'aceptado',
+                icono: 'fa fa-file-signature',
+                boton: 'Enviar correo: Aceptado / Papelería',
+                aviso: 'Has seleccionado <strong>Aceptado</strong>. Utiliza el botón para felicitar al candidato y enviar la lista de papelería para firma de contrato. No olvides pulsar <strong>"Guardar cambios"</strong>.'
+            },
+            descartado: {
+                mostrarPos: false,
+                tipo: 'negativo',
+                icono: 'fa fa-envelope-open',
+                boton: '',
+                aviso: 'Has seleccionado <strong>Descartado</strong>. Puedes enviar el correo negativo de agradecimiento y cierre. Recuerda pulsar <strong>"Guardar cambios"</strong> para aplicar el estatus.'
+            }
+        };
+
+        const cfg = configuracion[estado] || configuracion.nueva;
+
+        if (btnPos) {
+            btnPos.style.display = cfg.mostrarPos ? 'inline-flex' : 'none';
+            btnPos.dataset.tipoCorreo = cfg.tipo;
+        }
+        if (iconoPos && cfg.mostrarPos) {
+            iconoPos.className = cfg.icono;
+        }
+        if (textoPos && cfg.mostrarPos) {
+            textoPos.textContent = cfg.boton;
+        }
+
+        if (aviso && textoAviso) {
+            if (cfg.aviso) {
+                textoAviso.innerHTML = cfg.aviso;
+                aviso.style.display = 'flex';
+            } else {
+                aviso.style.display = 'none';
+            }
+        }
+    }
+
+    /* ============================================================
        SELECCIONAR ESTADO
        ============================================================ */
     function seleccionarEstado(button) {
@@ -679,11 +766,7 @@
 
         estadoSeleccionado = button.dataset.estado || 'nueva';
         actualizarSelectorEstado();
-
-        const avisoEntrevista = obtenerElemento('avisoSugerenciaEntrevista');
-        if (avisoEntrevista) {
-            avisoEntrevista.style.display = estadoSeleccionado === 'entrevista' ? 'flex' : 'none';
-        }
+        actualizarAccionesCorreoPorEstado(estadoSeleccionado);
     }
 
     /* ============================================================
@@ -729,6 +812,14 @@
                 texto: 'Entrevista',
                 clase: 'interview'
             },
+            examen_medico: {
+                texto: 'Examen médico',
+                clase: 'medical'
+            },
+            estudio_socioeconomico: {
+                texto: 'Estudio socioeconómico',
+                clase: 'socioeconomic'
+            },
             aceptado: {
                 texto: 'Aceptado',
                 clase: 'accepted'
@@ -760,6 +851,8 @@
             'review',
             'process',
             'interview',
+            'medical',
+            'socioeconomic',
             'accepted',
             'rejected'
         );

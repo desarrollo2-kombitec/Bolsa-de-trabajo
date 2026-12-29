@@ -113,6 +113,8 @@ if (empty($listaVacantesModal) && isset($conn)) {
                         <option value="nueva">Por revisar (Nuevas)</option>
                         <option value="en_proceso">En proceso</option>
                         <option value="entrevista">Entrevista agendada</option>
+                        <option value="examen_medico">Examen médico</option>
+                        <option value="estudio_socioeconomico">Estudio socioeconómico</option>
                         <option value="aceptado">Aceptado / Contratado</option>
                         <option value="descartado">Descartado</option>
                     </select>

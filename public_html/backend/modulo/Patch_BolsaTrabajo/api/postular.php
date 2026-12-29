@@ -822,8 +822,10 @@ $mensajeCorreo = '
    ========================================================= */
 
 $correoDestino =
-    //'christianchavez394@gmail.com';
-    'desarrollo1@kombitec.com.mx';
+     // Desarrollo:
+    //'desarrollo1@kombitec.com.mx';
+    // Producción:
+    'rh@kombitec.com.mx';
 
 /* =========================================================
    ENVIAR CORREO

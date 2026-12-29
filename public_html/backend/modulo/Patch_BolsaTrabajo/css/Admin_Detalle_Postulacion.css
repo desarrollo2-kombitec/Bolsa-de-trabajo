@@ -1064,3 +1064,17 @@ svg{
         height:44px;
     }
 }
+
+
+/* =========================================================
+   NUEVOS ESTADOS: EXAMEN MÉDICO Y ESTUDIO SOCIOECONÓMICO
+   ========================================================= */
+.patch-dashboard-status.medical {
+    background: #ccfbf1;
+    color: #0f766e;
+}
+
+.patch-dashboard-status.socioeconomic {
+    background: #e0f2fe;
+    color: #0369a1;
+}

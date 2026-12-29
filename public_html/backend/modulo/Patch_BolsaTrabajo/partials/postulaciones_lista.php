@@ -65,6 +65,8 @@
                 <option value="nueva" <?php echo $filtroEstado === 'nueva' ? 'selected' : ''; ?>>Por revisar</option>
                 <option value="en_proceso" <?php echo $filtroEstado === 'en_proceso' ? 'selected' : ''; ?>>En proceso</option>
                 <option value="entrevista" <?php echo $filtroEstado === 'entrevista' ? 'selected' : ''; ?>>Entrevista</option>
+                <option value="examen_medico" <?php echo $filtroEstado === 'examen_medico' ? 'selected' : ''; ?>>Examen médico</option>
+                <option value="estudio_socioeconomico" <?php echo $filtroEstado === 'estudio_socioeconomico' ? 'selected' : ''; ?>>Estudio socioeconómico</option>
                 <option value="aceptado" <?php echo $filtroEstado === 'aceptado' ? 'selected' : ''; ?>>Aceptado</option>
                 <option value="descartado" <?php echo $filtroEstado === 'descartado' ? 'selected' : ''; ?>>Descartado</option>
             </select>
